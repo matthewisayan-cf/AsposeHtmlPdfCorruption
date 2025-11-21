@@ -117,7 +117,11 @@ public class CorruptionReproducer {
 
         // Run iterations
         List<IterationResult> results = new ArrayList<>();
-        HtmlToPdfConverter converter = new HtmlToPdfConverter();
+        
+        // Use batched isolated converter: reuses ClassLoader for batches of N conversions
+        // Then creates a fresh ClassLoader for the next batch
+        // Batch size of 25 means: fast for 24 conversions, one slow reset every 25
+        BatchedIsolatedConverter converter = new BatchedIsolatedConverter(25);
 
         for (int i = 1; i <= iterations; i++) {
             LOGGER.info("");
@@ -171,11 +175,11 @@ public class CorruptionReproducer {
     }
 
     private IterationResult runIteration(int iterationNumber, String htmlContent, 
-                                        Path outputDir, HtmlToPdfConverter converter) {
+                                        Path outputDir, BatchedIsolatedConverter converter) {
         IterationResult result = new IterationResult(iterationNumber);
 
         try {
-            // Convert HTML to PDF
+            // Convert HTML to PDF using batched isolated ClassLoaders
             LOGGER.info("Converting HTML to PDF...");
             byte[] pdfBytes = converter.htmlToPdfOutputStream(htmlContent).toByteArray();
             result.pdfSize = pdfBytes.length;
